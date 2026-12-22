@@ -173,10 +173,9 @@ export const TEAMS = {
 export const TEAM_NAMES = Object.keys(TEAMS);
 
 export const SPONSORS = [
-  'FREDTECH SOLUTIONS',
-  'FREDTECH ARENA',
-  'TECHPAY BANK',
-  'AEROX SPORT',
-  'NEXUS CLOUD',
-  'VOLT ENERGY',
+  'CONVERSIO',
+  'OMNIA',
+  'SCHOLARIUM',
+  'SALUSMENTIS',
+  'FREDTECH MEDICAL',
 ];

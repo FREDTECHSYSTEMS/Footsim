@@ -122,11 +122,12 @@ export function createAdBoardStripTexture(logoImg, repeatPanels = 6) {
   const ph = 128;
   const slides = [
     { type: 'logo', bg: '#03152a', accent: '#00cfff' },
-    { type: 'text', title: 'FREDTECH SOLUTIONS', sub: 'TECNOLOGIA & INOVAÇÃO', bg: '#02203d', accent: '#00e5ff' },
-    { type: 'logo', bg: '#041d34', accent: '#06d6a0' },
-    { type: 'text', title: 'TECHPAY BANK', sub: 'PATROCINADOR MASTER', bg: '#0d1f36', accent: '#f9c74f' },
-    { type: 'logo', bg: '#03182e', accent: '#00cfff' },
-    { type: 'text', title: 'AEROX SPORT', sub: 'FREDTECH ARENA 2.5D', bg: '#161128', accent: '#ef476f' },
+    { type: 'text', title: 'CONVERSIO', sub: 'FREDTECH SYSTEM', bg: '#031f3b', accent: '#00e5ff' },
+    { type: 'text', title: 'OMNIA', sub: 'FREDTECH SYSTEM', bg: '#061c34', accent: '#06d6a0' },
+    { type: 'logo', bg: '#041d34', accent: '#00cfff' },
+    { type: 'text', title: 'SCHOLARIUM', sub: 'FREDTECH SYSTEM', bg: '#101d36', accent: '#f9c74f' },
+    { type: 'text', title: 'SALUSMENTIS', sub: 'FREDTECH SYSTEM', bg: '#072430', accent: '#38bdf8' },
+    { type: 'text', title: 'FREDTECH MEDICAL', sub: 'SAÚDE & TECNOLOGIA', bg: '#051f2d', accent: '#06d6a0' },
   ];
 
   const canvas = document.createElement('canvas');

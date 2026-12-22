@@ -202,8 +202,8 @@ export class FootballEngine {
     pitchMesh.receiveShadow = true;
     this.stadiumGroup.add(pitchMesh);
 
-    // ── PLACAS DE PUBLICIDADE LED COM A IMAGEM FREDTECH ──
-    const farTex = createAdBoardStripTexture(this.logoImg, 6);
+    // ── PLACAS DE PUBLICIDADE LED COM A IMAGEM FREDTECH & SISTEMAS ──
+    const farTex = createAdBoardStripTexture(this.logoImg, 7);
     this.adTextures.push(farTex);
     const farBoard = new THREE.Mesh(
       new THREE.BoxGeometry(PITCH_W + 10, 3.0, 0.45),
@@ -220,7 +220,7 @@ export class FootballEngine {
 
     // Placas atrás dos gols (esquerda e direita)
     [-1, 1].forEach((dir) => {
-      const sideTex = createAdBoardStripTexture(this.logoImg, 4);
+      const sideTex = createAdBoardStripTexture(this.logoImg, 7);
       this.adTextures.push(sideTex);
       const sideBoard = new THREE.Mesh(
         new THREE.BoxGeometry(0.45, 2.7, PITCH_H + 6),
