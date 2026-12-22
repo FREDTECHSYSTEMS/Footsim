@@ -23,6 +23,7 @@ export default function App() {
   const engineRef = useRef(null);
 
   const [hud, setHud] = useState(INITIAL_HUD);
+  const [screen, setScreen] = useState('splash'); // splash | lobby | match
   const [homeKey, setHomeKey] = useState('Flamengo');
   const [awayKey, setAwayKey] = useState('Palmeiras');
   const [duration, setDuration] = useState(180);
@@ -65,7 +66,15 @@ export default function App() {
     updateConfig({ homeKey: h, awayKey: a });
   };
   const handleStart = () => {
+    setScreen('match');
     updateConfig({ homeKey, awayKey, duration, difficulty, theme });
+    engineRef.current?.startMatch();
+  };
+  const handleQuickPlay = () => {
+    setHomeKey('Flamengo');
+    setAwayKey('Palmeiras');
+    setScreen('match');
+    updateConfig({ homeKey: 'Flamengo', awayKey: 'Palmeiras', duration: 180, difficulty: 'normal', theme: 'night' });
     engineRef.current?.startMatch();
   };
   const handleMute = () => {
@@ -193,8 +202,49 @@ export default function App() {
         </div>
       )}
 
+      {/* Tela Inicial (Splash Screen) */}
+      {hud.mode === 'lobby' && screen === 'splash' && (
+        <div className="splash-overlay">
+          <div className="splash-grid" />
+          <div className="splash-corner tl" />
+          <div className="splash-corner tr" />
+          <div className="splash-corner bl" />
+          <div className="splash-corner br" />
+
+          <div className="splash-content">
+            <img className="splash-logo-img" src="./fredtech-logo.png" alt="FredTech Solutions" />
+            <div className="splash-kicker">TEMPORADA ATUAL 2026/27 • MOTOR 3D THREE.JS</div>
+            <h1 className="splash-title">FOOTSIM <span>2.5D</span></h1>
+            <p className="splash-desc">FredTech Arena — Futebol em tempo real com elencos atualizados e transmissão oficial</p>
+
+            <div className="splash-stats">
+              <div className="ss-pill"><strong>13</strong><span>Clubes</span></div>
+              <div className="ss-pill"><strong>7×7</strong><span>Modo</span></div>
+              <div className="ss-pill"><strong>2026/27</strong><span>Temporada</span></div>
+              <div className="ss-pill"><strong>3D</strong><span>WebGL</span></div>
+            </div>
+
+            <div className="splash-actions">
+              <button className="btn-play splash-cta" onClick={() => setScreen('lobby')}>
+                <Play size={18} fill="currentColor" /> JOGAR AGORA
+              </button>
+              <button className="btn-sec splash-cta-sec" onClick={handleQuickPlay}>
+                ⚡ PARTIDA RÁPIDA
+              </button>
+            </div>
+
+            <div className="sponsor-strip splash-sponsors">
+              <img src="./fredtech-logo.png" alt="FredTech Solutions" />
+              {SPONSORS.map((s) => (
+                <span key={s} className="sponsor-pill">{s}</span>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Lobby Overlay */}
-      {hud.mode === 'lobby' && (
+      {hud.mode === 'lobby' && screen === 'lobby' && (
         <div className="overlay">
           <div className="card">
             <div className="lobby-head">
@@ -205,9 +255,12 @@ export default function App() {
                   <div className="lobby-sub">React + Vite + Three.js • Elencos 2026/27 &amp; Placas LED</div>
                 </div>
               </div>
-              <button className="btn-play" onClick={handleStart}>
-                <Play size={16} fill="currentColor" /> INICIAR PARTIDA
-              </button>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button className="btn-sec" onClick={() => setScreen('splash')}>‹ Início</button>
+                <button className="btn-play" onClick={handleStart}>
+                  <Play size={16} fill="currentColor" /> INICIAR PARTIDA
+                </button>
+              </div>
             </div>
 
             <div className="vs-grid">
@@ -279,7 +332,7 @@ export default function App() {
               <button className="btn-sec" style={{ justifyContent: 'center' }} onClick={handleStart}>
                 <RotateCcw size={14} /> Reiniciar
               </button>
-              <button className="btn-sec" style={{ justifyContent: 'center' }} onClick={() => engineRef.current?.backToLobby()}>
+              <button className="btn-sec" style={{ justifyContent: 'center' }} onClick={() => { setScreen('lobby'); engineRef.current?.backToLobby(); }}>
                 <Trophy size={14} /> Trocar Times
               </button>
             </div>
