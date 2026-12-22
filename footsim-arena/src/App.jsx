@@ -10,6 +10,7 @@ const INITIAL_HUD = {
   awayKey: 'Palmeiras',
   score: [0, 0],
   elapsed: 0,
+  duration: 180,
   half: 1,
   goalBanner: null,
   scorers: [],
@@ -85,6 +86,7 @@ export default function App() {
   const aTeam = TEAMS[hud.awayKey] || TEAMS[awayKey];
   const mm = String(Math.floor(hud.elapsed / 60)).padStart(2, '0');
   const ss = String(Math.floor(hud.elapsed % 60)).padStart(2, '0');
+  const matchMin = Math.min(90, Math.floor((hud.elapsed / Math.max(1, hud.duration)) * 90));
 
   const totPoss = Math.max(1, hud.stats.poss[0] + hud.stats.poss[1]);
   const possH = Math.round((hud.stats.poss[0] / totPoss) * 100);
@@ -98,7 +100,7 @@ export default function App() {
       {/* Top Left Sponsor Bug */}
       {hud.mode !== 'lobby' && (
         <div className="sponsor-bug">
-          <span>PATROCÍNIO</span>
+          <span className="live-dot">● AO VIVO</span>
           <img src="./fredtech-logo.png" alt="FredTech Solutions" />
         </div>
       )}
@@ -123,8 +125,8 @@ export default function App() {
             <span className="sb-name">{aTeam.code}</span>
           </div>
           <div className="sb-clock">
-            <span className="sb-time">{mm}:{ss}</span>
-            <span className="sb-half">{hud.half}ºT</span>
+            <span className="sb-time">{matchMin}&apos;</span>
+            <span className="sb-half">{mm}:{ss} • {hud.half}ºT</span>
           </div>
         </div>
       )}
@@ -284,6 +286,7 @@ export default function App() {
                   <option value={90}>Rápida (1:30)</option>
                   <option value={180}>Padrão (3:00)</option>
                   <option value={300}>Completa (5:00)</option>
+                  <option value={600}>Estendida (10:00)</option>
                 </select>
               </div>
               <div className="opt-group">

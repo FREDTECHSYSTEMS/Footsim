@@ -71,7 +71,11 @@ export class FootballEngine {
     this.camTarget = new THREE.Vector3(0, 0, 0);
     this.logoImg = null;
     this.crowdInst = null;
+    this.crowdHeadInst = null;
     this.crowdData = [];
+    this.crowdFlags = [];
+    this.flashPoints = [];
+    this.crowdExcitement = 0.15;
 
     this.initScene();
     this.bindEvents();
@@ -236,54 +240,127 @@ export class FootballEngine {
       this.stadiumGroup.add(sideBoard);
     });
 
-    // ── ARQUIBANCADAS 3D + TORCIDA (InstancedMesh) ──
+    // ── ARQUIBANCADAS 3D (FUNDO + LATERAIS) & TORCIDA REALISTA ──
     const standMat = new THREE.MeshStandardMaterial({ color: isNight ? '#0a1c30' : '#26384d', roughness: 0.85 });
-    for (let tier = 0; tier < 4; tier++) {
-      const step = new THREE.Mesh(new THREE.BoxGeometry(PITCH_W + 30, 2.4, 3.4), standMat);
-      step.position.set(0, 1.2 + tier * 2.4, -HALF_H - 8 - tier * 3.1);
+    for (let tier = 0; tier < 5; tier++) {
+      // Arquibancada principal (fundo)
+      const step = new THREE.Mesh(new THREE.BoxGeometry(PITCH_W + 38, 2.1, 3.2), standMat);
+      step.position.set(0, 1.05 + tier * 2.1, -HALF_H - 7.8 - tier * 2.9);
       step.receiveShadow = true;
       this.stadiumGroup.add(step);
+
+      // Arquibancadas atrás dos gols (esquerda e direita)
+      [-1, 1].forEach((dir) => {
+        const sideStep = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.1, PITCH_H + 14), standMat);
+        sideStep.position.set(dir * (HALF_W + 8.8 + tier * 2.9), 1.05 + tier * 2.1, -1.5);
+        sideStep.receiveShadow = true;
+        this.stadiumGroup.add(sideStep);
+      });
     }
 
     // Refletores nas esquinas traseiras
     const poleMat = new THREE.MeshStandardMaterial({ color: '#1b2c40', metalness: 0.7, roughness: 0.3 });
     const lampMat = new THREE.MeshBasicMaterial({ color: isNight ? '#d6f7ff' : '#fff8e1' });
-    [-HALF_W - 10, HALF_W + 10].forEach((px) => {
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.7, 26, 8), poleMat);
-      pole.position.set(px, 13, -HALF_H - 12);
+    [-HALF_W - 14, HALF_W + 14].forEach((px) => {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.7, 28, 8), poleMat);
+      pole.position.set(px, 14, -HALF_H - 14);
       this.stadiumGroup.add(pole);
-      const head = new THREE.Mesh(new THREE.BoxGeometry(6, 2.6, 1.2), lampMat);
-      head.position.set(px, 26, -HALF_H - 11.4);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(7, 2.8, 1.3), lampMat);
+      head.position.set(px, 28, -HALF_H - 13.2);
       head.rotation.x = 0.45;
       this.stadiumGroup.add(head);
     });
 
-    // Torcedores instanciados
-    const count = 420;
-    const fanGeo = new THREE.BoxGeometry(0.9, 1.45, 0.6);
-    const fanMat = new THREE.MeshStandardMaterial({ roughness: 0.7 });
-    this.crowdInst = new THREE.InstancedMesh(fanGeo, fanMat, count);
+    // Torcedores realistas instanciados (corpo + cabeça + bandeiras!)
     this.crowdData = [];
-    const dummy = new THREE.Object3D();
+    this.crowdFlags = [];
+    this.flashPoints = [];
     const hCol = new THREE.Color(TEAMS[this.state.homeKey].primary);
+    const hSec = new THREE.Color(TEAMS[this.state.homeKey].secondary);
     const aCol = new THREE.Color(TEAMS[this.state.awayKey].primary);
-    const nCol = new THREE.Color('#cbe7ff');
-    for (let i = 0; i < count; i++) {
-      const tier = i % 4;
-      const x = -HALF_W - 8 + Math.random() * (PITCH_W + 16);
-      const y = 3.1 + tier * 2.4;
-      const z = -HALF_H - 8 - tier * 3.1 + (Math.random() - 0.5) * 1.2;
-      const phase = Math.random() * Math.PI * 2;
-      this.crowdData.push({ x, y, z, phase });
-      dummy.position.set(x, y, z);
+    const aSec = new THREE.Color(TEAMS[this.state.awayKey].secondary);
+    const skins = ['#f1c27d', '#c68642', '#8d5524', '#ffdbac', '#a56938'].map((c) => new THREE.Color(c));
+    const neutral = new THREE.Color('#dbeeff');
+
+    // Fundo (520 torcedores)
+    for (let i = 0; i < 520; i++) {
+      const tier = i % 5;
+      const x = -HALF_W - 13 + (i / 520) * (PITCH_W + 26) + (Math.random() - 0.5) * 0.9;
+      const y = 2.65 + tier * 2.1;
+      const z = -HALF_H - 7.8 - tier * 2.9 + (Math.random() - 0.5) * 0.9;
+      const isHomeSector = x < 8;
+      const col = Math.random() < 0.72
+        ? (isHomeSector ? (Math.random() < 0.75 ? hCol : hSec) : (Math.random() < 0.75 ? aCol : aSec))
+        : neutral;
+      this.crowdData.push({ x, y, z, col, skin: skins[i % skins.length], phase: Math.random() * Math.PI * 2, scaleY: 0.88 + Math.random() * 0.28, waveX: x });
+    }
+    // Atrás dos gols (180 cada lado)
+    [-1, 1].forEach((dir) => {
+      for (let i = 0; i < 180; i++) {
+        const tier = i % 5;
+        const x = dir * (HALF_W + 8.8 + tier * 2.9) + (Math.random() - 0.5) * 0.9;
+        const y = 2.65 + tier * 2.1;
+        const z = -HALF_H - 2 + (i / 180) * (PITCH_H + 4) + (Math.random() - 0.5) * 0.9;
+        const col = Math.random() < 0.8 ? (dir === -1 ? hCol : aCol) : neutral;
+        this.crowdData.push({ x, y, z, col, skin: skins[i % skins.length], phase: Math.random() * Math.PI * 2, scaleY: 0.88 + Math.random() * 0.28, waveX: dir * 50 + z });
+      }
+    });
+
+    const totalFans = this.crowdData.length;
+    const bodyGeo = new THREE.BoxGeometry(0.95, 1.15, 0.55);
+    const headGeo = new THREE.SphereGeometry(0.32, 7, 6);
+    this.crowdInst = new THREE.InstancedMesh(bodyGeo, new THREE.MeshStandardMaterial({ roughness: 0.78 }), totalFans);
+    this.crowdHeadInst = new THREE.InstancedMesh(headGeo, new THREE.MeshStandardMaterial({ roughness: 0.72 }), totalFans);
+
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < totalFans; i++) {
+      const f = this.crowdData[i];
+      dummy.position.set(f.x, f.y, f.z);
+      dummy.scale.set(1, f.scaleY, 1);
       dummy.updateMatrix();
       this.crowdInst.setMatrixAt(i, dummy.matrix);
-      const r = Math.random();
-      this.crowdInst.setColorAt(i, r < 0.45 ? hCol : (r < 0.78 ? aCol : nCol));
+      this.crowdInst.setColorAt(i, f.col);
+
+      dummy.position.set(f.x, f.y + 0.85 * f.scaleY, f.z);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      this.crowdHeadInst.setMatrixAt(i, dummy.matrix);
+      this.crowdHeadInst.setColorAt(i, f.skin);
     }
     this.crowdInst.instanceMatrix.needsUpdate = true;
+    this.crowdHeadInst.instanceMatrix.needsUpdate = true;
     if (this.crowdInst.instanceColor) this.crowdInst.instanceColor.needsUpdate = true;
-    this.stadiumGroup.add(this.crowdInst);
+    if (this.crowdHeadInst.instanceColor) this.crowdHeadInst.instanceColor.needsUpdate = true;
+    this.stadiumGroup.add(this.crowdInst, this.crowdHeadInst);
+
+    // Bandeirões tremulando nas arquibancadas
+    for (let i = 0; i < 10; i++) {
+      const isHome = i < 5;
+      const fx = isHome ? -46 + i * 10 : 6 + (i - 5) * 10;
+      const flag = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.8, 2.3),
+        new THREE.MeshBasicMaterial({
+          color: isHome ? TEAMS[this.state.homeKey].primary : TEAMS[this.state.awayKey].primary,
+          side: THREE.DoubleSide,
+        })
+      );
+      flag.position.set(fx, 11.2 + (i % 2) * 1.4, -HALF_H - 13.5 - (i % 3) * 2.2);
+      this.stadiumGroup.add(flag);
+      this.crowdFlags.push({ mesh: flag, baseRot: (Math.random() - 0.5) * 0.2, phase: Math.random() * Math.PI * 2 });
+    }
+
+    // Flashes fotográficos na torcida (modo noite)
+    if (isNight) {
+      const flashMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+      const flashGeo = new THREE.SphereGeometry(0.28, 5, 5);
+      for (let i = 0; i < 20; i++) {
+        const m = new THREE.Mesh(flashGeo, flashMat);
+        m.position.set(-HALF_W + Math.random() * PITCH_W, 3.5 + Math.random() * 8.5, -HALF_H - 9 - Math.random() * 10);
+        m.visible = false;
+        this.stadiumGroup.add(m);
+        this.flashPoints.push({ mesh: m, timer: Math.random() * 3 });
+      }
+    }
 
     // ── TRAVES E REDES 3D ──
     const postMat = new THREE.MeshStandardMaterial({ color: '#f8fbff', roughness: 0.25, metalness: 0.3 });
@@ -497,6 +574,8 @@ export class FootballEngine {
     this.rebuildPlayers();
     this.resetPositions(0);
     this.state.mode = 'playing';
+    SFX.startAmbience();
+    SFX.setCrowdIntensity(0.25);
     SFX.whistle(false);
     this.emitHud();
   }
@@ -1019,19 +1098,51 @@ export class FootballEngine {
       this.powerRing.material.opacity = 0;
     }
 
-    // Torcida pulando
-    if (this.crowdInst) {
+    // Emoção em tempo real da torcida (cresce quando a bola chega perto das áreas!)
+    const danger = Math.max(0, (Math.abs(this.ball.x) - 24) / (HALF_W - 24));
+    const targetExc = this.state.mode === 'goal' ? 1.0 : (this.state.mode === 'playing' ? 0.18 + danger * 0.65 : 0.1);
+    this.crowdExcitement += (targetExc - this.crowdExcitement) * Math.min(1, dt * 3.0);
+    if (this.state.mode === 'playing' || this.state.mode === 'goal') {
+      SFX.setCrowdIntensity(this.crowdExcitement);
+    }
+
+    // Torcida realista: ola + pulo + emoção proporcional ao lance
+    if (this.crowdInst && this.crowdHeadInst) {
       const dummy = new THREE.Object3D();
-      const amp = this.state.mode === 'goal' ? 0.85 : 0.16;
-      const spd = this.state.mode === 'goal' ? 12 : 2.6;
+      const amp = 0.14 + this.crowdExcitement * 0.72;
+      const spd = 2.8 + this.crowdExcitement * 9.5;
       for (let i = 0; i < this.crowdData.length; i++) {
         const c = this.crowdData[i];
-        dummy.position.set(c.x, c.y + Math.abs(Math.sin(this.time * spd + c.phase)) * amp, c.z);
+        const ola = Math.max(0, Math.sin(this.time * 1.9 - c.waveX * 0.08)) * (this.state.mode === 'playing' ? 0.32 : 0.12);
+        const hop = Math.abs(Math.sin(this.time * spd + c.phase)) * amp + ola;
+        dummy.position.set(c.x, c.y + hop, c.z);
+        dummy.scale.set(1, c.scaleY, 1);
         dummy.updateMatrix();
         this.crowdInst.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(c.x, c.y + 0.85 * c.scaleY + hop, c.z);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        this.crowdHeadInst.setMatrixAt(i, dummy.matrix);
       }
       this.crowdInst.instanceMatrix.needsUpdate = true;
+      this.crowdHeadInst.instanceMatrix.needsUpdate = true;
     }
+
+    // Bandeirões tremulando
+    this.crowdFlags.forEach((f) => {
+      f.mesh.rotation.y = Math.sin(this.time * (3.2 + this.crowdExcitement * 5) + f.phase) * 0.38;
+      f.mesh.rotation.z = f.baseRot + Math.cos(this.time * 2.5 + f.phase) * 0.12;
+    });
+
+    // Flashes fotográficos
+    this.flashPoints.forEach((fp) => {
+      fp.timer -= dt * (1 + this.crowdExcitement * 4);
+      if (fp.timer <= 0) {
+        fp.mesh.visible = Math.random() < (0.08 + this.crowdExcitement * 0.38);
+        fp.timer = 0.08 + Math.random() * 0.6;
+      }
+    });
 
     // Câmera 2.5D cinematográfica
     if (this.state.mode === 'lobby') {
@@ -1056,6 +1167,7 @@ export class FootballEngine {
       awayKey: this.state.awayKey,
       score: [...this.state.score],
       elapsed: this.state.elapsed,
+      duration: this.state.duration,
       half: this.state.half,
       goalBanner: this.state.goalBanner,
       scorers: [...this.state.scorers],
