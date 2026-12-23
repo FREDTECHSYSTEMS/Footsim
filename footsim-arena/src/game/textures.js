@@ -248,3 +248,47 @@ export function createBallTexture() {
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
+
+export function createNetTexture() {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, size, size);
+
+  // Malha hexagonal/losango de nylon realista
+  ctx.strokeStyle = 'rgba(242, 249, 255, 0.88)';
+  ctx.lineWidth = 3.2;
+  const step = 32;
+  for (let i = -size; i < size * 2; i += step) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i + size, size);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(i, size);
+    ctx.lineTo(i + size, 0);
+    ctx.stroke();
+  }
+
+  // Nós sutis nos cruzamentos
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+  for (let y = 0; y <= size; y += step / 2) {
+    for (let x = 0; x <= size; x += step / 2) {
+      if ((x + y) % step === 0) {
+        ctx.beginPath();
+        ctx.arc(x, y, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(4, 2);
+  return tex;
+}

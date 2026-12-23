@@ -7,15 +7,16 @@ import {
   createAdBoardStripTexture,
   createJerseyTexture,
   createBallTexture,
+  createNetTexture,
 } from './textures';
 
 const PITCH_W = 104;
 const PITCH_H = 64;
 const HALF_W = PITCH_W / 2;
 const HALF_H = PITCH_H / 2;
-const GOAL_W = 12.6;
-const GOAL_H = 4.6;
-const GOAL_D = 3.2;
+const GOAL_W = 13.4;
+const GOAL_H = 4.8;
+const GOAL_D = 3.8;
 const GRAVITY = 24;
 
 const FORM_HOME = [
@@ -282,35 +283,43 @@ export class FootballEngine {
     const skins = ['#f1c27d', '#c68642', '#8d5524', '#ffdbac', '#a56938'].map((c) => new THREE.Color(c));
     const neutral = new THREE.Color('#dbeeff');
 
-    // Fundo (520 torcedores)
-    for (let i = 0; i < 520; i++) {
+    // Cobertura / Marquise do estádio para realismo arquitetônico
+    const roofMat = new THREE.MeshStandardMaterial({ color: isNight ? '#081526' : '#1f3044', roughness: 0.7, metalness: 0.35 });
+    const backRoof = new THREE.Mesh(new THREE.BoxGeometry(PITCH_W + 40, 0.9, 17), roofMat);
+    backRoof.position.set(0, 15.8, -HALF_H - 14.5);
+    this.stadiumGroup.add(backRoof);
+
+    // Fundo (720 torcedores em 5 setores com corredores)
+    for (let i = 0; i < 720; i++) {
       const tier = i % 5;
-      const x = -HALF_W - 13 + (i / 520) * (PITCH_W + 26) + (Math.random() - 0.5) * 0.9;
+      const x = -HALF_W - 14 + (i / 720) * (PITCH_W + 28) + (Math.random() - 0.5) * 0.85;
+      // Corredores verticais de acesso
+      if (Math.abs((x + 40) % 20) < 0.8) continue;
       const y = 2.65 + tier * 2.1;
-      const z = -HALF_H - 7.8 - tier * 2.9 + (Math.random() - 0.5) * 0.9;
+      const z = -HALF_H - 7.8 - tier * 2.9 + (Math.random() - 0.5) * 0.85;
       const isHomeSector = x < 8;
-      const col = Math.random() < 0.72
-        ? (isHomeSector ? (Math.random() < 0.75 ? hCol : hSec) : (Math.random() < 0.75 ? aCol : aSec))
+      const col = Math.random() < 0.76
+        ? (isHomeSector ? (Math.random() < 0.72 ? hCol : hSec) : (Math.random() < 0.72 ? aCol : aSec))
         : neutral;
       this.crowdData.push({ x, y, z, col, skin: skins[i % skins.length], phase: Math.random() * Math.PI * 2, scaleY: 0.88 + Math.random() * 0.28, waveX: x });
     }
-    // Atrás dos gols (180 cada lado)
+    // Atrás dos gols (220 cada lado)
     [-1, 1].forEach((dir) => {
-      for (let i = 0; i < 180; i++) {
+      for (let i = 0; i < 220; i++) {
         const tier = i % 5;
-        const x = dir * (HALF_W + 8.8 + tier * 2.9) + (Math.random() - 0.5) * 0.9;
+        const x = dir * (HALF_W + 8.8 + tier * 2.9) + (Math.random() - 0.5) * 0.85;
         const y = 2.65 + tier * 2.1;
-        const z = -HALF_H - 2 + (i / 180) * (PITCH_H + 4) + (Math.random() - 0.5) * 0.9;
-        const col = Math.random() < 0.8 ? (dir === -1 ? hCol : aCol) : neutral;
+        const z = -HALF_H - 2 + (i / 220) * (PITCH_H + 4) + (Math.random() - 0.5) * 0.85;
+        const col = Math.random() < 0.84 ? (dir === -1 ? hCol : aCol) : neutral;
         this.crowdData.push({ x, y, z, col, skin: skins[i % skins.length], phase: Math.random() * Math.PI * 2, scaleY: 0.88 + Math.random() * 0.28, waveX: dir * 50 + z });
       }
     });
 
     const totalFans = this.crowdData.length;
-    const bodyGeo = new THREE.BoxGeometry(0.95, 1.15, 0.55);
-    const headGeo = new THREE.SphereGeometry(0.32, 7, 6);
-    this.crowdInst = new THREE.InstancedMesh(bodyGeo, new THREE.MeshStandardMaterial({ roughness: 0.78 }), totalFans);
-    this.crowdHeadInst = new THREE.InstancedMesh(headGeo, new THREE.MeshStandardMaterial({ roughness: 0.72 }), totalFans);
+    const bodyGeo = new THREE.CapsuleGeometry(0.36, 0.62, 4, 8);
+    const headGeo = new THREE.SphereGeometry(0.31, 8, 6);
+    this.crowdInst = new THREE.InstancedMesh(bodyGeo, new THREE.MeshStandardMaterial({ roughness: 0.76 }), totalFans);
+    this.crowdHeadInst = new THREE.InstancedMesh(headGeo, new THREE.MeshStandardMaterial({ roughness: 0.7 }), totalFans);
 
     const dummy = new THREE.Object3D();
     for (let i = 0; i < totalFans; i++) {
@@ -362,32 +371,98 @@ export class FootballEngine {
       }
     }
 
-    // ── TRAVES E REDES 3D ──
-    const postMat = new THREE.MeshStandardMaterial({ color: '#f8fbff', roughness: 0.25, metalness: 0.3 });
+    // ── TRAVES E REDES 3D REALISTAS (MALHA DE NYLON + SUPORTE TRASEIRO) ──
+    const postMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.22, metalness: 0.35 });
+    const supportMat = new THREE.MeshStandardMaterial({ color: '#9fb3c8', roughness: 0.35, metalness: 0.65 });
+    const netTex = createNetTexture();
+    const netMat = new THREE.MeshStandardMaterial({
+      map: netTex,
+      transparent: true,
+      alphaTest: 0.08,
+      side: THREE.DoubleSide,
+      roughness: 0.85,
+      emissive: new THREE.Color('#20384f'),
+      emissiveIntensity: 0.2,
+    });
+    const sideNetTex = netTex.clone();
+    sideNetTex.repeat.set(2, 2);
+    sideNetTex.needsUpdate = true;
+    const sideNetMat = netMat.clone();
+    sideNetMat.map = sideNetTex;
+
+    const topNetTex = netTex.clone();
+    topNetTex.repeat.set(4, 1.5);
+    topNetTex.needsUpdate = true;
+    const topNetMat = netMat.clone();
+    topNetMat.map = topNetTex;
+
     [-1, 1].forEach((dir) => {
       const x = dir * HALF_W;
+      const xb = x + dir * GOAL_D;
+      const goalGroup = new THREE.Group();
+
       // Postes frontais
       [-GOAL_W / 2, GOAL_W / 2].forEach((gz) => {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, GOAL_H, 10), postMat);
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, GOAL_H, 14), postMat);
         post.position.set(x, GOAL_H / 2, gz);
         post.castShadow = true;
-        this.stadiumGroup.add(post);
+        goalGroup.add(post);
+
+        // Hastes de suporte traseiras (formato profissional inclinado)
+        const stanchion = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, GOAL_H + 0.8, 10), supportMat);
+        stanchion.position.set(xb, GOAL_H * 0.48, gz);
+        stanchion.rotation.z = dir * 0.12;
+        goalGroup.add(stanchion);
+
+        // Barra inferior lateral
+        const lowSide = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, GOAL_D, 10), supportMat);
+        lowSide.rotation.z = Math.PI / 2;
+        lowSide.position.set(x + dir * (GOAL_D / 2), 0.1, gz);
+        goalGroup.add(lowSide);
+
+        // Barra superior lateral
+        const topSide = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, GOAL_D, 10), supportMat);
+        topSide.rotation.z = Math.PI / 2;
+        topSide.position.set(x + dir * (GOAL_D / 2), GOAL_H - 0.12, gz);
+        goalGroup.add(topSide);
       });
-      // Travessão
-      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, GOAL_W + 0.3, 10), postMat);
+
+      // Travessão frontal
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, GOAL_W + 0.4, 14), postMat);
       bar.rotation.x = Math.PI / 2;
       bar.position.set(x, GOAL_H, 0);
       bar.castShadow = true;
-      this.stadiumGroup.add(bar);
+      goalGroup.add(bar);
 
-      // Rede (box semitransparente com wireframe)
-      const net = new THREE.Mesh(
-        new THREE.BoxGeometry(GOAL_D, GOAL_H, GOAL_W),
-        new THREE.MeshBasicMaterial({ color: '#e6f6ff', wireframe: true, transparent: true, opacity: 0.26 })
-      );
-      net.position.set(x + dir * (GOAL_D / 2), GOAL_H / 2, 0);
-      this.stadiumGroup.add(net);
-      this.netMeshes.push(net);
+      // Barra traseira inferior e superior
+      [0.12, GOAL_H - 0.24].forEach((by) => {
+        const backBar = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, GOAL_W, 10), supportMat);
+        backBar.rotation.x = Math.PI / 2;
+        backBar.position.set(xb, by, 0);
+        goalGroup.add(backBar);
+      });
+
+      // Rede traseira (com ondulação no gol)
+      const backNet = new THREE.Mesh(new THREE.PlaneGeometry(GOAL_W, GOAL_H, 8, 5), netMat);
+      backNet.position.set(xb, GOAL_H / 2, 0);
+      backNet.rotation.y = dir === 1 ? -Math.PI / 2 : Math.PI / 2;
+      goalGroup.add(backNet);
+
+      // Rede superior
+      const topNet = new THREE.Mesh(new THREE.PlaneGeometry(GOAL_D, GOAL_W, 4, 8), topNetMat);
+      topNet.rotation.x = -Math.PI / 2;
+      topNet.position.set(x + dir * (GOAL_D / 2), GOAL_H - 0.08, 0);
+      goalGroup.add(topNet);
+
+      // Redes laterais
+      [-GOAL_W / 2, GOAL_W / 2].forEach((gz) => {
+        const sNet = new THREE.Mesh(new THREE.PlaneGeometry(GOAL_D, GOAL_H, 4, 5), sideNetMat);
+        sNet.position.set(x + dir * (GOAL_D / 2), GOAL_H / 2, gz);
+        goalGroup.add(sNet);
+      });
+
+      this.stadiumGroup.add(goalGroup);
+      this.netMeshes.push(backNet);
     });
   }
 
@@ -411,67 +486,112 @@ export class FootballEngine {
         const mesh = new THREE.Group();
         const skin = ['#f1c27d', '#c68642', '#8d5524', '#ffdbac', '#a56938'][(i + side * 3) % 5];
         const hairCol = ['#1a1412', '#2c1d13', '#523622', '#111111', '#6d4c2f'][(i * 2 + side) % 5];
+        const skinMat = new THREE.MeshStandardMaterial({ color: skin, roughness: 0.65 });
+        const shortsCol = isGk ? '#1b2634' : team.shorts;
+        const shortsMat = new THREE.MeshStandardMaterial({ color: shortsCol, roughness: 0.72 });
+        const sockMat = new THREE.MeshStandardMaterial({ color: isGk ? team.gk : team.secondary, roughness: 0.75 });
+        const bootMat = new THREE.MeshStandardMaterial({ color: side === 0 ? '#00e5ff' : '#ff4d6d', roughness: 0.35, metalness: 0.2 });
 
-        // Pernas
-        const legGeo = new THREE.BoxGeometry(0.32, 0.9, 0.32);
-        const skinMat = new THREE.MeshStandardMaterial({ color: skin, roughness: 0.7 });
-        const legL = new THREE.Mesh(legGeo, skinMat);
-        legL.position.set(0, 0.45, -0.24);
-        legL.castShadow = true;
-        const legR = new THREE.Mesh(legGeo, skinMat);
-        legR.position.set(0, 0.45, 0.24);
-        legR.castShadow = true;
+        // Pernas anatômicas (coxa + meião + chuteira)
+        const createLeg = (zOff) => {
+          const legPivot = new THREE.Group();
+          legPivot.position.set(0, 1.05, zOff);
+
+          const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.15, 0.48, 10), skinMat);
+          thigh.position.y = -0.24;
+          thigh.castShadow = true;
+
+          const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.12, 0.46, 10), sockMat);
+          sock.position.y = -0.68;
+          sock.castShadow = true;
+
+          const boot = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.28, 6, 10), bootMat);
+          boot.rotation.z = Math.PI / 2;
+          boot.position.set(0.1, -0.95, 0);
+          boot.castShadow = true;
+
+          legPivot.add(thigh, sock, boot);
+          return legPivot;
+        };
+        const legL = createLeg(-0.26);
+        const legR = createLeg(0.26);
         mesh.add(legL, legR);
 
-        // Chuteiras
-        const bootMat = new THREE.MeshStandardMaterial({ color: side === 0 ? '#00cfff' : '#1a1a1a' });
-        const bootL = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.16, 0.32), bootMat);
-        bootL.position.set(0.08, -0.4, 0);
-        legL.add(bootL);
-        const bootR = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.16, 0.32), bootMat);
-        bootR.position.set(0.08, -0.4, 0);
-        legR.add(bootR);
-
-        // Calção
-        const shorts = new THREE.Mesh(
-          new THREE.BoxGeometry(0.68, 0.56, 0.96),
-          new THREE.MeshStandardMaterial({ color: isGk ? '#1d2733' : team.shorts, roughness: 0.75 })
-        );
-        shorts.position.set(0, 1.12, 0);
+        // Quadril / Calção arredondado
+        const shorts = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.42, 0.54, 14), shortsMat);
+        shorts.scale.set(0.82, 1, 1.18);
+        shorts.position.set(0, 1.24, 0);
         shorts.castShadow = true;
         mesh.add(shorts);
 
-        // Torso com textura de uniforme + patrocinador
+        // Torso atlético com textura de uniforme + patrocinador + número
         const jerseyTex = createJerseyTexture(team, isGk, pl.num);
-        const torso = new THREE.Mesh(
-          new THREE.BoxGeometry(0.74, 1.12, 1.1),
-          new THREE.MeshStandardMaterial({ map: jerseyTex, roughness: 0.65 })
-        );
-        torso.position.set(0, 1.92, 0);
+        const torsoMat = new THREE.MeshStandardMaterial({ map: jerseyTex, roughness: 0.58 });
+        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.42, 1.08, 16), torsoMat);
+        torso.scale.set(0.8, 1, 1.18);
+        torso.position.set(0, 2.02, 0);
         torso.castShadow = true;
         mesh.add(torso);
 
-        // Braços
-        const armGeo = new THREE.BoxGeometry(0.28, 0.85, 0.28);
-        const armMat = new THREE.MeshStandardMaterial({ color: isGk ? team.gk : team.primary, roughness: 0.7 });
-        const armL = new THREE.Mesh(armGeo, armMat);
-        armL.position.set(0, 1.95, -0.72);
-        const armR = new THREE.Mesh(armGeo, armMat);
-        armR.position.set(0, 1.95, 0.72);
+        // Ombros suaves
+        const shoulders = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 0.72, 8, 12), new THREE.MeshStandardMaterial({ color: isGk ? team.gk : team.primary, roughness: 0.6 }));
+        shoulders.rotation.x = Math.PI / 2;
+        shoulders.position.set(0, 2.48, 0);
+        shoulders.castShadow = true;
+        mesh.add(shoulders);
+
+        // Braços articulados com manga + antebraço + mão/luva GK
+        const createArm = (zOff) => {
+          const armPivot = new THREE.Group();
+          armPivot.position.set(0, 2.42, zOff);
+
+          const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.125, 0.36, 10), new THREE.MeshStandardMaterial({ color: isGk ? team.gk : team.primary, roughness: 0.62 }));
+          sleeve.position.y = -0.18;
+
+          const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.095, 0.42, 10), skinMat);
+          forearm.position.y = -0.54;
+
+          const hand = new THREE.Mesh(
+            new THREE.SphereGeometry(isGk ? 0.145 : 0.105, 10, 8),
+            isGk ? new THREE.MeshStandardMaterial({ color: '#00e5ff', roughness: 0.4 }) : skinMat
+          );
+          hand.position.y = -0.79;
+
+          armPivot.add(sleeve, forearm, hand);
+          return armPivot;
+        };
+        const armL = createArm(-0.62);
+        const armR = createArm(0.62);
         mesh.add(armL, armR);
 
-        // Cabeça + cabelo
-        const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 12), skinMat);
-        head.position.set(0, 2.95, 0);
+        // Pescoço
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.22, 10), skinMat);
+        neck.position.set(0, 2.68, 0);
+        mesh.add(neck);
+
+        // Cabeça esculpida
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.39, 18, 14), skinMat);
+        head.scale.set(1.02, 1.08, 0.94);
+        head.position.set(0, 3.04, 0);
         head.castShadow = true;
         mesh.add(head);
 
+        // Cabelo estilizado
         const hair = new THREE.Mesh(
-          new THREE.SphereGeometry(0.44, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55),
-          new THREE.MeshStandardMaterial({ color: hairCol, roughness: 0.85 })
+          new THREE.SphereGeometry(0.415, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.56),
+          new THREE.MeshStandardMaterial({ color: hairCol, roughness: 0.88 })
         );
-        hair.position.set(0, 3.0, 0);
+        hair.scale.set(1.02, 1.05, 0.96);
+        hair.position.set(-0.02, 3.1, 0);
         mesh.add(hair);
+
+        // Olhos (mostram claramente a direção do jogador)
+        const eyeMat = new THREE.MeshBasicMaterial({ color: '#111111' });
+        const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 6), eyeMat);
+        eyeL.position.set(0.36, 3.08, -0.13);
+        const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 6), eyeMat);
+        eyeR.position.set(0.36, 3.08, 0.13);
+        mesh.add(eyeL, eyeR);
 
         this.playerGroup.add(mesh);
 
@@ -708,14 +828,18 @@ export class FootballEngine {
     const pow = Math.min(1, this.state.charge);
     this.state.charge = 0;
     const inp = this.getInputVec();
-    const aimY = inp.dx || inp.dy ? inp.dy * 0.55 : (Math.random() - 0.5) * 0.22;
-    const goalY = Math.max(-GOAL_W * 0.42, Math.min(GOAL_W * 0.42, aimY * 11));
+    // Mira equilibrada nos cantos (precisa trabalhar a jogada para vencer o goleiro)
+    const oppGk = this.players.find((p) => p.team === 1 - ap.team && p.pos === 'GOL');
+    const smartCorner = oppGk ? (oppGk.y >= 0 ? -GOAL_W * 0.34 : GOAL_W * 0.34) : 0;
+    const goalY = inp.dy !== 0
+      ? Math.max(-GOAL_W * 0.44, Math.min(GOAL_W * 0.44, inp.dy * GOAL_W * 0.44))
+      : smartCorner + (Math.random() - 0.5) * 4.4;
     const dx = HALF_W - ap.x;
     const dy = goalY - ap.y;
     const d = Math.hypot(dx, dy) || 1;
-    const spd = 28 + pow * 21;
-    const vz = 3.2 + pow * 7.8;
-    this.kickBall(ap, (dx / d) * spd, (dy / d) * spd, vz, 0.75 + pow * 0.25);
+    const spd = 30 + pow * 20;
+    const vz = 2.0 + pow * 4.1;
+    this.kickBall(ap, (dx / d) * spd, (dy / d) * spd, vz, 0.78 + pow * 0.22);
     this.state.stats.shots[0]++;
   }
 
@@ -842,9 +966,9 @@ export class FootballEngine {
         p.vy = inp.dy * spd;
         if (inp.dx || inp.dy) p.face = Math.atan2(inp.dy, inp.dx);
       } else if (p.pos === 'GOL') {
-        const gx = p.team === 0 ? -HALF_W + 2.4 : HALF_W - 2.4;
-        const ty = Math.max(-GOAL_W * 0.45, Math.min(GOAL_W * 0.45, this.ball.y * 0.72));
-        this.steerTo(p, gx, ty, p.maxSpeed * 0.96);
+        const gx = p.team === 0 ? -HALF_W + 2.2 : HALF_W - 2.2;
+        const ty = Math.max(-GOAL_W * 0.4, Math.min(GOAL_W * 0.4, this.ball.y * 0.68));
+        this.steerTo(p, gx, ty, p.maxSpeed * (p.team === 1 ? 0.86 : 0.9));
         p.face = p.team === 0 ? 0 : Math.PI;
         if (this.ball.owner === p && p.cd <= 0) {
           const dir = p.team === 0 ? 1 : -1;
@@ -1005,8 +1129,18 @@ export class FootballEngine {
       this.players.forEach((p) => {
         if (b.owner || p.cd > 0) return;
         const d = Math.hypot(p.x - b.x, p.y - b.y);
-        if (d < (p.pos === 'GOL' ? 2.4 : 1.75)) {
-          if (p.pos === 'GOL' && Math.hypot(b.vx, b.vy) > 16) {
+        const ballSpd = Math.hypot(b.vx, b.vy);
+        const reach = p.pos === 'GOL' ? 2.15 : 1.75;
+        if (d < reach) {
+          if (p.pos === 'GOL' && ballSpd > 22) {
+            // Equilibrado: exige chute forte e bem colocado para vencer o goleiro
+            const beatChance = Math.min(0.34, (ballSpd - 20) / 56);
+            if (Math.random() < beatChance) {
+              p.diveT = 0.45;
+              p.diveDir = Math.sign(b.y - p.y) || 1;
+              p.cd = 0.4;
+              return;
+            }
             this.state.stats.saves[p.team]++;
             p.diveT = 0.45;
             p.diveDir = Math.sign(b.y - p.y) || 1;
@@ -1077,6 +1211,13 @@ export class FootballEngine {
       p.armL.rotation.z = -swing * 0.7;
       p.armR.rotation.z = swing * 0.7;
       p.mesh.rotation.x = p.diveT > 0 ? p.diveDir * 0.75 : (p.tackleT > 0 ? -0.4 : 0);
+    });
+
+    // Balanço realista das redes no momento do gol
+    this.netMeshes.forEach((net, idx) => {
+      const targetX = (idx === 0 ? -HALF_W - GOAL_D : HALF_W + GOAL_D);
+      const wave = this.state.mode === 'goal' ? Math.sin(this.time * 28) * 0.42 * (this.state.goalTimer / 2.4) : 0;
+      net.position.x = targetX + wave;
     });
 
     // Bola
